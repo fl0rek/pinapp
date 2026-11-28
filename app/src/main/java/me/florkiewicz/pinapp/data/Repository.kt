@@ -19,8 +19,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.UUID
+import java.util.zip.Deflater
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import kotlin.math.max
+
+/** An exported project unpacked into the cache, waiting for the user to accept it. */
+class StagedImport(val dir: File, val project: Project) {
+    val mediaDir get() = File(dir, "media")
+}
 
 /**
  * All projects, held in memory and mirrored to disk. Each project is a self-contained folder:
@@ -54,7 +65,7 @@ class Repository(private val context: Context, private val scope: CoroutineScope
 
     fun project(id: String): Project? = _projects.value.firstOrNull { it.id == id }
 
-    fun mediaDir(projectId: String) = File(File(root, projectId), "media")
+    fun mediaDir(projectId: String) = File(File(root, projectId), MEDIA_DIR)
 
     // region projects
 
@@ -142,6 +153,118 @@ class Repository(private val context: Context, private val scope: CoroutineScope
         }
         return addItems(projectId, drafts, near)
     }
+
+    // endregion
+
+    // region archives
+
+    /**
+     * Writes a project as a zip: `project.json` plus the pictures and videos it refers to under
+     * `media/`. Returns false if the project is gone or [target] cannot be written.
+     */
+    suspend fun exportProject(id: String, target: Uri): Boolean = withContext(Dispatchers.IO) {
+        val project = project(id) ?: return@withContext false
+        runCatching {
+            val out = context.contentResolver.openOutputStream(target, "wt") ?: error("Cannot write to $target")
+            out.use { writeArchive(project, it) }
+        }.onFailure { Log.e(TAG, "Export of $id failed", it) }.isSuccess
+    }
+
+    private fun writeArchive(project: Project, out: OutputStream) {
+        ZipOutputStream(out.buffered()).use { zip ->
+            // Pictures and videos are compressed already.
+            zip.setLevel(Deflater.BEST_SPEED)
+            zip.putNextEntry(ZipEntry(PROJECT_FILE))
+            zip.write(json.encodeToString(project).toByteArray())
+            zip.closeEntry()
+            val media = mediaDir(project.id)
+            project.items.flatMap { listOfNotNull(it.file, it.thumb) }.distinct().forEach { name ->
+                val file = File(media, name)
+                if (file.isFile) {
+                    zip.putNextEntry(ZipEntry("$MEDIA_DIR/$name"))
+                    file.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+        }
+    }
+
+    /**
+     * Unpacks an exported project into the cache so it can be looked at before it is imported.
+     * Returns null if [source] is not a PinApp export. Nothing from the archive can end up
+     * outside the staging folder: only `project.json` and plainly named files in `media/` are
+     * read, and items pointing at anything else lose their file.
+     */
+    suspend fun stageImport(source: Uri): StagedImport? = withContext(Dispatchers.IO) {
+        val staging = File(context.cacheDir, "import")
+        staging.deleteRecursively()
+        val dir = File(staging, UUID.randomUUID().toString())
+        val media = File(dir, MEDIA_DIR).apply { mkdirs() }
+        runCatching {
+            var project: Project? = null
+            var budget = MAX_IMPORT_BYTES
+            val input = context.contentResolver.openInputStream(source) ?: error("Cannot read $source")
+            ZipInputStream(input.buffered()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    val name = entry.name
+                    when {
+                        entry.isDirectory -> Unit
+                        name == PROJECT_FILE -> {
+                            val bytes = java.io.ByteArrayOutputStream()
+                            budget -= zip.copyLimited(bytes, minOf(budget, MAX_PROJECT_JSON_BYTES))
+                            project = json.decodeFromString<Project>(bytes.toString(Charsets.UTF_8.name()))
+                        }
+                        name.startsWith("$MEDIA_DIR/") && isSafeName(name.removePrefix("$MEDIA_DIR/")) ->
+                            File(media, name.removePrefix("$MEDIA_DIR/")).outputStream().use { budget -= zip.copyLimited(it, budget) }
+                    }
+                }
+            }
+            val found = project ?: error("No $PROJECT_FILE in archive")
+            fun present(name: String?) = name?.takeIf { isSafeName(it) && File(media, it).isFile }
+            val items = found.items.mapNotNull { item ->
+                val file = present(item.file)
+                if (item.type != ItemType.NOTE && file == null) return@mapNotNull null
+                item.copy(
+                    file = file,
+                    thumb = present(item.thumb),
+                    width = item.width.coerceIn(Geometry.MIN_WIDTH, Geometry.MAX_WIDTH),
+                )
+            }
+            StagedImport(dir, found.copy(items = items))
+        }.onFailure {
+            Log.w(TAG, "Not an importable archive: $source", it)
+            dir.deleteRecursively()
+        }.getOrNull()
+    }
+
+    /** Turns a staged import into a new project of its own (never replacing an existing one). */
+    suspend fun commitImport(staged: StagedImport): Project = withContext(Dispatchers.IO) {
+        val id = UUID.randomUUID().toString()
+        val dir = File(root, id).apply { mkdirs() }
+        val media = File(dir, MEDIA_DIR)
+        if (!staged.mediaDir.renameTo(media)) staged.mediaDir.copyRecursively(media, overwrite = true)
+        staged.dir.deleteRecursively()
+        val project = staged.project.copy(id = id, updatedAt = System.currentTimeMillis())
+        _projects.update { listOf(project) + it }
+        persist(id)
+        project
+    }
+
+    /** Copies at most [limit] bytes; an archive that holds more is refused. */
+    private fun InputStream.copyLimited(out: OutputStream, limit: Long): Long {
+        val buffer = ByteArray(64 * 1024)
+        var total = 0L
+        while (true) {
+            val read = read(buffer)
+            if (read < 0) return total
+            total += read
+            if (total > limit) error("Archive is too large")
+            out.write(buffer, 0, read)
+        }
+    }
+
+    private fun isSafeName(name: String) = SAFE_NAME.matches(name)
 
     // endregion
 
@@ -278,5 +401,9 @@ class Repository(private val context: Context, private val scope: CoroutineScope
         const val TAG = "PinApp"
         const val PROJECT_FILE = "project.json"
         const val THUMB_SIZE = 1280
+        const val MEDIA_DIR = "media"
+        const val MAX_IMPORT_BYTES = 4L * 1024 * 1024 * 1024
+        const val MAX_PROJECT_JSON_BYTES = 32L * 1024 * 1024
+        val SAFE_NAME = Regex("[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}")
     }
 }

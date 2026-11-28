@@ -1,3 +1,4 @@
 <resources>
     <string name="share_label">Pin to a board</string>
+    <string name="import_label">Import board</string>
 </resources>

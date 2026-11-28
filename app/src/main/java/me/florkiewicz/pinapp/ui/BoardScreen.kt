@@ -2,6 +2,7 @@ package me.florkiewicz.pinapp.ui
 
 import android.graphics.Bitmap
 import android.graphics.Paint
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -92,6 +93,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -183,6 +185,16 @@ fun BoardScreen(project: Project, repo: Repository, onBack: () -> Unit, onDelete
         }
     }
 
+    val context = LocalContext.current
+    val exportTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val done = withContext(NonCancellable) { repo.exportProject(project.id, uri) }
+                Toast.makeText(context, if (done) "Project exported" else "Export failed", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     val selected = project.items.firstOrNull { it.id == state.selectedId }
     val viewing = project.items.firstOrNull { it.id == viewingId }
 
@@ -201,6 +213,7 @@ fun BoardScreen(project: Project, repo: Repository, onBack: () -> Unit, onDelete
                 onBack = onBack,
                 onEdit = { editingDetails = true },
                 onDelete = { confirmDeleteProject = true },
+                onExport = { exportTo.launch(exportFileName(project.title)) },
             )
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 BoardCanvas(
@@ -348,9 +361,19 @@ fun BoardScreen(project: Project, repo: Repository, onBack: () -> Unit, onDelete
     }
 }
 
+/** "Kitchen remodel" → "Kitchen remodel.zip", minus anything a file name cannot hold. */
+internal fun exportFileName(title: String) =
+    title.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), " ").trim().take(80).ifEmpty { "board" } + ".zip"
+
 /** A paper label along the top of the board with the project's title and description. */
 @Composable
-private fun BoardHeader(project: Project, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun BoardHeader(
+    project: Project,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onExport: () -> Unit,
+) {
     var menuOpen by remember { mutableStateOf(false) }
     Surface(color = Paper, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth().zIndex(1f)) {
         Row(
@@ -403,6 +426,13 @@ private fun BoardHeader(project: Project, onBack: () -> Unit, onEdit: () -> Unit
                             onDelete()
                         },
                     )
+                    DropdownMenuItem(
+                        text = { Text("Export project") },
+                        onClick = {
+                            menuOpen = false
+                            onExport()
+                        },
+                    )
                 }
             }
         }
@@ -417,11 +447,13 @@ private enum class Gesture { Undecided, DragItem, TurnItem, PanBoard, Pinch }
  * pans, two fingers pan and zoom, and a touch that never moves is a tap.
  */
 @Composable
-private fun BoardCanvas(
+internal fun BoardCanvas(
     items: List<BoardItem>,
     state: BoardState,
     mediaDir: File,
     onTap: (Hit?) -> Unit,
+    /** When false the board can only be looked around: nothing on it reacts to touch. */
+    interactive: Boolean = true,
 ) {
     val density = LocalDensity.current
     val handleRadius = with(density) { 26.dp.toPx() }
@@ -431,10 +463,10 @@ private fun BoardCanvas(
         Modifier
             .fillMaxSize()
             .onSizeChanged { state.viewport = it }
-            .pointerInput(state) {
+            .pointerInput(state, interactive) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    val hit = state.hitTest(down.position, handleRadius)
+                    val hit = if (interactive) state.hitTest(down.position, handleRadius) else null
                     var gesture = Gesture.Undecided
                     var travel = Offset.Zero
 

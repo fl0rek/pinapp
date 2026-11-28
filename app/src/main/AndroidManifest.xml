@@ -44,5 +44,21 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+
+        <!-- Opens a zip exported from a project: shows the board and offers to import it. -->
+        <activity
+            android:name=".ImportActivity"
+            android:exported="true"
+            android:label="@string/import_label">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

@@ -11,6 +11,9 @@ project pre-planning, or just "stuff I want to keep together".
 - **Sharing** – share images, videos, text or links to PinApp from any app, pick a project (or
   create one) and the content is pinned into free space on its board. Text and links become
   notes. Recently used projects also appear directly in the system share sheet.
+- **Export / import** – *Export project* in a board's menu saves it as a zip (`project.json` plus
+  its `media/`). Opening such a zip with PinApp shows the board and offers to import it as a
+  new project.
 
 Everything is stored on the device, one self-contained folder per project
 (`files/projects/<id>/project.json` plus a `media/` directory).
