@@ -148,6 +148,7 @@ class Repository(private val context: Context, private val scope: CoroutineScope
         subject: String? = null,
         near: Pair<Float, Float>? = null,
     ): List<BoardItem> {
+        lastPreviewProblem = null
         val drafts = withContext(Dispatchers.IO) {
             val fromFiles = uris.mapNotNull { uri ->
                 runCatching { importUri(projectId, uri, mimeHint) }
@@ -277,38 +278,79 @@ class Repository(private val context: Context, private val scope: CoroutineScope
 
     private class LinkCard(val title: String?, val file: String, val aspect: Float)
 
+    /** Why a link has no preview, in words that can be shown to the user. */
+    private class NoPreview(reason: String) : Exception(reason)
+
     /**
-     * Gives a link note the picture and title its page advertises. Waits only so long: a slow or
-     * unreachable site leaves the note as a plain link.
+     * Why the most recent share ended up without a link preview, or null if it got one (or had
+     * no link). Lets the share screen say what went wrong instead of failing silently.
+     */
+    @Volatile
+    var lastPreviewProblem: String? = null
+        private set
+
+    /**
+     * Fetches the page behind [url] and saves the picture it advertises. Waits only so long;
+     * the failure says why there is no preview.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun fetchPreview(projectId: String, url: String): Result<LinkCard> {
+        val fetch = scope.async(Dispatchers.IO) {
+            runCatching { fetchLinkCard(projectId, url) }.recoverCatching { e ->
+                Log.w(TAG, "No preview for $url", e)
+                throw e as? NoPreview
+                    ?: NoPreview("the site could not be reached (${e.javaClass.simpleName}: ${e.message})")
+            }
+        }
+        val result = withTimeoutOrNull(PREVIEW_TIMEOUT_MS) { fetch.await() }
+        if (result == null) {
+            // Still running: whatever it downloads later is no longer wanted.
+            fetch.invokeOnCompletion {
+                runCatching { fetch.getCompleted() }.getOrNull()?.getOrNull()
+                    ?.let { File(mediaDir(projectId), it.file).delete() }
+            }
+            return Result.failure(NoPreview("the site took too long to answer"))
+        }
+        return result
+    }
+
+    /** Gives a link note the picture and title its page advertises; without them it stays a plain link. */
     private suspend fun withLinkPreview(projectId: String, draft: ItemDraft): ItemDraft {
         val url = draft.url ?: return draft
         if (draft.type != ItemType.NOTE || draft.file != null) return draft
-        val fetch = scope.async(Dispatchers.IO) {
-            runCatching { fetchLinkCard(projectId, url) }
-                .onFailure { Log.w(TAG, "No preview for $url", it) }
-                .getOrNull()
-        }
-        val card = withTimeoutOrNull(PREVIEW_TIMEOUT_MS) { fetch.await() }
-        if (card == null) {
-            // Still running: whatever it downloads later is no longer wanted.
-            fetch.invokeOnCompletion {
-                runCatching { fetch.getCompleted() }.getOrNull()?.let { File(mediaDir(projectId), it.file).delete() }
-            }
-            return draft
-        }
+        val card = fetchPreview(projectId, url)
+            .onFailure { lastPreviewProblem = it.message }
+            .getOrNull() ?: return draft
         return draft.copy(file = card.file, aspect = card.aspect, title = draft.title.ifBlank { card.title.orEmpty().take(200) })
     }
 
-    private fun fetchLinkCard(projectId: String, url: String): LinkCard? {
+    /**
+     * Tries (again) to get the preview for a link note already on the board. Returns null when
+     * the note now has its picture, otherwise the reason it does not.
+     */
+    suspend fun fetchPreviewFor(projectId: String, itemId: String): String? {
+        val item = project(projectId)?.items?.firstOrNull { it.id == itemId } ?: return "the note is gone"
+        val url = item.url ?: return "the note has no link"
+        val card = fetchPreview(projectId, url).getOrElse { return it.message }
+        val old = item.file
+        updateItem(projectId, itemId) {
+            it.copy(file = card.file, aspect = card.aspect, title = it.title.ifBlank { card.title.orEmpty().take(200) })
+        }
+        if (old != null) scope.launch(disk) { File(mediaDir(projectId), old).delete() }
+        return null
+    }
+
+    private fun fetchLinkCard(projectId: String, url: String): LinkCard {
         val page = openConnection(url)
         try {
-            if (page.responseCode !in 200..299) return null
+            val code = page.responseCode
+            if (code !in 200..299) throw NoPreview("the site answered with error $code")
             val type = page.contentType.orEmpty().lowercase()
             // The link is a picture itself.
             if (type.startsWith("image/")) return savePreview(projectId, page, title = null)
-            if (!type.startsWith("text/html") && !type.startsWith("application/xhtml")) return null
+            if (!type.startsWith("text/html") && !type.startsWith("application/xhtml")) {
+                throw NoPreview("the link is neither a web page nor a picture")
+            }
 
             val charset = Regex("""charset=([\w-]+)""").find(type)?.groupValues?.get(1)
                 ?.let { runCatching { charset(it) }.getOrNull() } ?: Charsets.UTF_8
@@ -323,10 +365,11 @@ class Repository(private val context: Context, private val scope: CoroutineScope
                 bytes.toString(charset.name())
             }
             val meta = LinkPreview.parse(html, page.url.toString())
-            val image = meta.image ?: return null
+            val image = meta.image ?: throw NoPreview("the page does not offer a preview picture")
             val picture = openConnection(image)
             try {
-                if (picture.responseCode !in 200..299) return null
+                val pictureCode = picture.responseCode
+                if (pictureCode !in 200..299) throw NoPreview("the preview picture could not be downloaded (error $pictureCode)")
                 return savePreview(projectId, picture, meta.title)
             } finally {
                 picture.disconnect()
@@ -360,9 +403,9 @@ class Repository(private val context: Context, private val scope: CoroutineScope
         error("Too many redirects from $url")
     }
 
-    private fun savePreview(projectId: String, connection: HttpURLConnection, title: String?): LinkCard? {
+    private fun savePreview(projectId: String, connection: HttpURLConnection, title: String?): LinkCard {
         val mime = connection.contentType.orEmpty().substringBefore(';').trim().lowercase()
-        if (!mime.startsWith("image/")) return null
+        if (!mime.startsWith("image/")) throw NoPreview("the preview picture is not a picture")
         val dir = mediaDir(projectId).apply { mkdirs() }
         val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)?.takeIf { isSafeName("x.$it") } ?: "jpg"
         val file = File(dir, "${UUID.randomUUID()}.$extension")
@@ -372,7 +415,7 @@ class Repository(private val context: Context, private val scope: CoroutineScope
         }.getOrNull()
         if (aspect == null) {
             file.delete()
-            return null
+            throw NoPreview("the preview picture could not be read")
         }
         return LinkCard(title, file.name, aspect)
     }

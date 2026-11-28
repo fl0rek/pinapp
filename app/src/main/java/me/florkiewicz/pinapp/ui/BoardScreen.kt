@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
@@ -284,6 +285,15 @@ fun BoardScreen(project: Project, repo: Repository, onBack: () -> Unit, onDelete
                             isCover = project.coverItemId == item.id,
                             onOpen = { open(item) },
                             onLink = { item.url?.let { openLink(context, it) } },
+                            onPreview = {
+                                Toast.makeText(context, "Fetching preview…", Toast.LENGTH_SHORT).show()
+                                scope.launch {
+                                    val problem = withContext(NonCancellable) { repo.fetchPreviewFor(project.id, item.id) }
+                                    if (problem != null) {
+                                        Toast.makeText(context, "No preview: $problem", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            },
                             onBack = {
                                 repo.updateProject(project.id) { p ->
                                     val bottom = (p.items.minOfOrNull { it.z } ?: 0) - 1
@@ -636,6 +646,7 @@ private fun ItemActions(
     isCover: Boolean,
     onOpen: () -> Unit,
     onLink: () -> Unit,
+    onPreview: () -> Unit,
     onBack: () -> Unit,
     onCover: () -> Unit,
     onDelete: () -> Unit,
@@ -649,6 +660,7 @@ private fun ItemActions(
             }
             Action(Icons.Filled.KeyboardArrowDown, "To back", onClick = onBack)
             if (item.url != null) Action(Icons.AutoMirrored.Filled.ExitToApp, "Open link", onClick = onLink)
+            if (item.url != null && item.file == null) Action(Icons.Filled.Refresh, "Get preview", onClick = onPreview)
             if (item.picture() != null) {
                 Action(Icons.Filled.Star, if (isCover) "Is cover" else "Set cover", tint = if (isCover) PinRed else Ink, onClick = onCover)
             }

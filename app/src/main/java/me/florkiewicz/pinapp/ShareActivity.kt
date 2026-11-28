@@ -172,8 +172,13 @@ class ShareActivity : ComponentActivity() {
             val added = withContext(NonCancellable) {
                 repository.importShared(project.id, payload.uris, payload.mime, payload.text, payload.subject)
             }
-            val message = if (added.isEmpty()) "PinApp can't pin this kind of content" else "Pinned to ${project.title}"
-            Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
+            val problem = repository.lastPreviewProblem
+            val message = when {
+                added.isEmpty() -> "PinApp can't pin this kind of content"
+                problem != null -> "Pinned to ${project.title}, without a preview: $problem"
+                else -> "Pinned to ${project.title}"
+            }
+            Toast.makeText(applicationContext, message, if (problem != null) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
             finish()
         }
     }
