@@ -13,8 +13,8 @@ android {
         applicationId = "me.florkiewicz.pinapp"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3.0"
     }
 
     // The release key never lives in the repository: point these variables at a keystore to get
