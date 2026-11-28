@@ -1,4 +1,4 @@
-package io.github.fl0rek.pinapp
+package me.florkiewicz.pinapp
 
 import android.content.Intent
 import android.graphics.Color
@@ -38,16 +38,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.statusBarsPadding
-import io.github.fl0rek.pinapp.data.Project
-import io.github.fl0rek.pinapp.data.Repository
-import io.github.fl0rek.pinapp.ui.BoardScreen
-import io.github.fl0rek.pinapp.ui.Handwriting
-import io.github.fl0rek.pinapp.ui.InkSoft
-import io.github.fl0rek.pinapp.ui.Paper
-import io.github.fl0rek.pinapp.ui.PinRed
-import io.github.fl0rek.pinapp.ui.PinTheme
-import io.github.fl0rek.pinapp.ui.ProjectDialog
-import io.github.fl0rek.pinapp.ui.ProjectList
+import me.florkiewicz.pinapp.data.Project
+import me.florkiewicz.pinapp.data.Repository
+import me.florkiewicz.pinapp.ui.BoardScreen
+import me.florkiewicz.pinapp.ui.Handwriting
+import me.florkiewicz.pinapp.ui.InkSoft
+import me.florkiewicz.pinapp.ui.Paper
+import me.florkiewicz.pinapp.ui.PinRed
+import me.florkiewicz.pinapp.ui.PinTheme
+import me.florkiewicz.pinapp.ui.ProjectDialog
+import me.florkiewicz.pinapp.ui.ProjectList
 
 class MainActivity : ComponentActivity() {
     /** A project asked for from outside (launcher shortcut), waiting to be opened. */

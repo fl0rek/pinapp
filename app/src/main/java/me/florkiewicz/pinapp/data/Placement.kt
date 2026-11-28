@@ -1,4 +1,4 @@
-package io.github.fl0rek.pinapp.data
+package me.florkiewicz.pinapp.data
 
 import java.util.UUID
 import kotlin.math.hypot

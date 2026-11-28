@@ -1,4 +1,4 @@
-package io.github.fl0rek.pinapp.data
+package me.florkiewicz.pinapp.data
 
 /** Turns shared text or links into a note. */
 object SharedText {

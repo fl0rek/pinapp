@@ -6,19 +6,41 @@ plugins {
 }
 
 android {
-    namespace = "io.github.fl0rek.pinapp"
+    namespace = "me.florkiewicz.pinapp"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.fl0rek.pinapp"
+        applicationId = "me.florkiewicz.pinapp"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
     }
 
+    // The release key never lives in the repository: point these variables at a keystore to get
+    // a signed release build. Without them the release APK is left unsigned.
+    val keystore = System.getenv("PINAPP_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("PINAPP_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("PINAPP_KEY_ALIAS")
+                keyPassword = System.getenv("PINAPP_KEY_PASSWORD") ?: System.getenv("PINAPP_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            // Own id and name, so a debug build installs next to the release one.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            resValue("string", "app_name", "PinApp (debug)")
+        }
         release {
+            signingConfig = signingConfigs.findByName("release")
+            resValue("string", "app_name", "PinApp")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

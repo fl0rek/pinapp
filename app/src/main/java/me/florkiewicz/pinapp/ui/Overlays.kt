@@ -1,4 +1,4 @@
-package io.github.fl0rek.pinapp.ui
+package me.florkiewicz.pinapp.ui
 
 import android.content.Context
 import android.content.Intent
@@ -69,8 +69,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
-import io.github.fl0rek.pinapp.data.BoardItem
-import io.github.fl0rek.pinapp.data.ItemType
+import me.florkiewicz.pinapp.data.BoardItem
+import me.florkiewicz.pinapp.data.ItemType
 import java.io.File
 
 fun openLink(context: Context, url: String) {

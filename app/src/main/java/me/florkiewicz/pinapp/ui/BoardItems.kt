@@ -1,4 +1,4 @@
-package io.github.fl0rek.pinapp.ui
+package me.florkiewicz.pinapp.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -49,10 +49,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import io.github.fl0rek.pinapp.data.BoardItem
-import io.github.fl0rek.pinapp.data.Geometry
-import io.github.fl0rek.pinapp.data.ItemType
-import io.github.fl0rek.pinapp.data.SharedText
+import me.florkiewicz.pinapp.data.BoardItem
+import me.florkiewicz.pinapp.data.Geometry
+import me.florkiewicz.pinapp.data.ItemType
+import me.florkiewicz.pinapp.data.SharedText
 import java.io.File
 
 /**

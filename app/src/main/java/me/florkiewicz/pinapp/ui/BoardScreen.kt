@@ -1,4 +1,4 @@
-package io.github.fl0rek.pinapp.ui
+package me.florkiewicz.pinapp.ui
 
 import android.graphics.Bitmap
 import android.graphics.Paint
@@ -102,11 +102,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import io.github.fl0rek.pinapp.data.BoardItem
-import io.github.fl0rek.pinapp.data.ItemDraft
-import io.github.fl0rek.pinapp.data.ItemType
-import io.github.fl0rek.pinapp.data.Project
-import io.github.fl0rek.pinapp.data.Repository
+import me.florkiewicz.pinapp.data.BoardItem
+import me.florkiewicz.pinapp.data.ItemDraft
+import me.florkiewicz.pinapp.data.ItemType
+import me.florkiewicz.pinapp.data.Project
+import me.florkiewicz.pinapp.data.Repository
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

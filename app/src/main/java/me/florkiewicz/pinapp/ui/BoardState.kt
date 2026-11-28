@@ -1,4 +1,4 @@
-package io.github.fl0rek.pinapp.ui
+package me.florkiewicz.pinapp.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -7,10 +7,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.IntSize
-import io.github.fl0rek.pinapp.data.BoardItem
-import io.github.fl0rek.pinapp.data.Geometry
-import io.github.fl0rek.pinapp.data.contentBounds
-import io.github.fl0rek.pinapp.data.estimatedHeight
+import me.florkiewicz.pinapp.data.BoardItem
+import me.florkiewicz.pinapp.data.Geometry
+import me.florkiewicz.pinapp.data.contentBounds
+import me.florkiewicz.pinapp.data.estimatedHeight
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos

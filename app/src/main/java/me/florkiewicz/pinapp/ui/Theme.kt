@@ -1,4 +1,4 @@
-package io.github.fl0rek.pinapp.ui
+package me.florkiewicz.pinapp.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
@@ -8,7 +8,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import io.github.fl0rek.pinapp.R
+import me.florkiewicz.pinapp.R
 
 val Paper = Color(0xFFF6F0E4)
 val PaperShade = Color(0xFFE9DFCC)

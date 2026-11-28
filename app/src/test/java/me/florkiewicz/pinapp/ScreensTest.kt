@@ -1,4 +1,4 @@
-package io.github.fl0rek.pinapp
+package me.florkiewicz.pinapp
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -16,9 +16,9 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.geometry.Offset
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.fl0rek.pinapp.data.ItemDraft
-import io.github.fl0rek.pinapp.data.ItemType
-import io.github.fl0rek.pinapp.data.Repository
+import me.florkiewicz.pinapp.data.ItemDraft
+import me.florkiewicz.pinapp.data.ItemType
+import me.florkiewicz.pinapp.data.Repository
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

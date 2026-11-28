@@ -1,4 +1,4 @@
-package io.github.fl0rek.pinapp
+package me.florkiewicz.pinapp
 
 import android.content.Intent
 import android.graphics.Color
@@ -34,15 +34,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
-import io.github.fl0rek.pinapp.data.Project
-import io.github.fl0rek.pinapp.data.SharedText
-import io.github.fl0rek.pinapp.ui.Handwriting
-import io.github.fl0rek.pinapp.ui.InkSoft
-import io.github.fl0rek.pinapp.ui.Paper
-import io.github.fl0rek.pinapp.ui.PinRed
-import io.github.fl0rek.pinapp.ui.PinTheme
-import io.github.fl0rek.pinapp.ui.ProjectDialog
-import io.github.fl0rek.pinapp.ui.ProjectList
+import me.florkiewicz.pinapp.data.Project
+import me.florkiewicz.pinapp.data.SharedText
+import me.florkiewicz.pinapp.ui.Handwriting
+import me.florkiewicz.pinapp.ui.InkSoft
+import me.florkiewicz.pinapp.ui.Paper
+import me.florkiewicz.pinapp.ui.PinRed
+import me.florkiewicz.pinapp.ui.PinTheme
+import me.florkiewicz.pinapp.ui.ProjectDialog
+import me.florkiewicz.pinapp.ui.ProjectList
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

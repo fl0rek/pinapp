@@ -1,12 +1,12 @@
-package io.github.fl0rek.pinapp
+package me.florkiewicz.pinapp
 
-import io.github.fl0rek.pinapp.data.Bounds
-import io.github.fl0rek.pinapp.data.ItemDraft
-import io.github.fl0rek.pinapp.data.ItemType
-import io.github.fl0rek.pinapp.data.Placement
-import io.github.fl0rek.pinapp.data.SharedText
-import io.github.fl0rek.pinapp.data.bounds
-import io.github.fl0rek.pinapp.data.contentBounds
+import me.florkiewicz.pinapp.data.Bounds
+import me.florkiewicz.pinapp.data.ItemDraft
+import me.florkiewicz.pinapp.data.ItemType
+import me.florkiewicz.pinapp.data.Placement
+import me.florkiewicz.pinapp.data.SharedText
+import me.florkiewicz.pinapp.data.bounds
+import me.florkiewicz.pinapp.data.contentBounds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

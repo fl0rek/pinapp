@@ -1,4 +1,4 @@
-package io.github.fl0rek.pinapp.data
+package me.florkiewicz.pinapp.data
 
 import kotlinx.serialization.Serializable
 import kotlin.math.abs

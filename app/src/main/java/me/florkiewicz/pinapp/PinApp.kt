@@ -1,4 +1,4 @@
-package io.github.fl0rek.pinapp
+package me.florkiewicz.pinapp
 
 import android.app.Application
 import android.content.Context
@@ -11,8 +11,8 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
-import io.github.fl0rek.pinapp.data.Project
-import io.github.fl0rek.pinapp.data.Repository
+import me.florkiewicz.pinapp.data.Project
+import me.florkiewicz.pinapp.data.Repository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,8 +50,8 @@ val Context.repository: Repository get() = (applicationContext as PinApp).reposi
 /** Publishes the most recently used projects so they appear right in the system share sheet. */
 object ShareTargets {
     const val COUNT = 4
-    const val EXTRA_PROJECT_ID = "io.github.fl0rek.pinapp.PROJECT_ID"
-    private const val CATEGORY = "io.github.fl0rek.pinapp.category.SHARE_TARGET"
+    const val EXTRA_PROJECT_ID = "me.florkiewicz.pinapp.PROJECT_ID"
+    private const val CATEGORY = "me.florkiewicz.pinapp.category.SHARE_TARGET"
 
     fun publish(context: Context, projects: List<Project>) {
         runCatching {
