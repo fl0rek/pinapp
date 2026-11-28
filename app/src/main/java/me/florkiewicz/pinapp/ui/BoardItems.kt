@@ -91,7 +91,10 @@ fun BoardItemView(
                 scaleY = s
             },
     ) {
-        if (item.type == ItemType.NOTE) {
+        if (item.type == ItemType.NOTE && item.file != null) {
+            LinkCard(item, mediaDir, elevation)
+            Pin(PinColors[item.id.hashCode().mod(PinColors.size)], alpha = { 1f - lift.coerceIn(0f, 1f) })
+        } else if (item.type == ItemType.NOTE) {
             StickyNote(item, elevation)
             Tape()
         } else {
@@ -148,6 +151,69 @@ private fun Photo(item: BoardItem, mediaDir: File, elevation: Dp) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** A link with its page's picture: the picture on top, then the title and the link itself. */
+@Composable
+private fun LinkCard(item: BoardItem, mediaDir: File, elevation: Dp) {
+    val side = (item.width * Geometry.FRAME_SIDE).dp
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .shadow(elevation, RoundedCornerShape(2.dp))
+            .background(Brush.verticalGradient(listOf(PhotoPaper, Color(0xFFF1EDE4))))
+            .padding(start = side, end = side, top = side, bottom = 10.dp),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(Geometry.displayAspect(item.aspect))
+                .background(Color(0xFF2A2724)),
+        ) {
+            AsyncImage(
+                model = item.file?.let { File(mediaDir, it) },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(Modifier.matchParentSize().border(0.5.dp, Color.Black.copy(alpha = 0.18f)))
+        }
+        Spacer(Modifier.height(6.dp))
+        if (item.title.isNotBlank()) {
+            Text(
+                item.title,
+                fontFamily = Handwriting,
+                fontWeight = FontWeight.Bold,
+                fontSize = 21.sp,
+                lineHeight = 23.sp,
+                color = Ink,
+                maxLines = Geometry.CARD_TITLE_LINES,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (item.text.isNotBlank()) {
+            Text(
+                item.text,
+                fontFamily = Handwriting,
+                fontSize = 20.sp,
+                lineHeight = 22.sp,
+                color = Ink,
+                maxLines = Geometry.CARD_TEXT_LINES,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        item.url?.let { url ->
+            Text(
+                SharedText.host(url),
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                color = InkBlue,
+                textDecoration = TextDecoration.Underline,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

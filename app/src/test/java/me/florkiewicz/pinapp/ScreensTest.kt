@@ -85,6 +85,12 @@ class ScreensTest {
                 picture(kitchen.id, "c.png", 500, 500, 0xFFB5523B.toInt(), 0xFFF6D8AE.toInt()),
                 ItemDraft(ItemType.NOTE, title = "Handmade tiles", url = "https://example.com/tiles/zellige", color = 2),
                 ItemDraft(ItemType.VIDEO, aspect = 16f / 9f),
+                picture(kitchen.id, "mug.png", 368, 490, 0xFFD9C7A8.toInt(), 0xFF8C6B4A.toInt()).copy(
+                    type = ItemType.NOTE,
+                    title = "Handmade Sippy Travel Mug | Hand build pottery cup, Hand built pottery ideas",
+                    text = "take a look!",
+                    url = "https://pin.it/2dvpySKsR",
+                ),
                 ItemDraft(ItemType.NOTE, title = "Paint", text = "Farrow-ish green for lower cabinets\nwhite above\nbrass handles?", color = 1),
             ),
         )

@@ -3,9 +3,16 @@ package me.florkiewicz.pinapp.data
 /** Turns shared text or links into a note. */
 object SharedText {
     private const val MAX_CHARS = 20_000
-    private val URL = Regex("""https?://[^\s<>"]+""", RegexOption.IGNORE_CASE)
+    // Some apps share links with a single slash after the scheme ("https:/pin.it/…").
+    private val URL = Regex("""https?:/{1,2}[^\s<>"/][^\s<>"]*""", RegexOption.IGNORE_CASE)
+    private val SCHEME = Regex("""^(https?):/{1,2}""", RegexOption.IGNORE_CASE)
 
-    fun firstUrl(text: String): String? = URL.find(text)?.value?.trimEnd('.', ',', ')', ']', '!', '?', ';', ':')
+    private fun find(text: String): String? = URL.find(text)?.value?.trimEnd('.', ',', ')', ']', '!', '?', ';', ':')
+
+    /** The first web link in [text], tidied into a proper URL. */
+    fun firstUrl(text: String): String? = find(text)?.let { raw ->
+        SCHEME.replace(raw) { "${it.groupValues[1].lowercase()}://" }
+    }
 
     fun toDraft(text: String, subject: String?): ItemDraft? {
         val body = text.trim()
@@ -13,8 +20,8 @@ object SharedText {
         if (body.isEmpty() && title.isEmpty()) return null
 
         val url = firstUrl(body)
-        // A bare link: the note is the link, titled with whatever the sender called it.
-        val remainder = if (url != null && body == url) "" else body
+        // The link is kept separately, so what remains is whatever was said about it.
+        val remainder = URL.find(body)?.let { body.replace(it.value, " ").replace(Regex("""[ \t]{2,}"""), " ").trim() } ?: body
         return ItemDraft(
             type = ItemType.NOTE,
             title = if (title == remainder) "" else title.take(200),

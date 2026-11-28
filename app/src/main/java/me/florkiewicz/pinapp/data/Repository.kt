@@ -10,6 +10,9 @@ import android.webkit.MimeTypeMap
 import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +24,8 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.UUID
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
@@ -132,7 +137,8 @@ class Repository(private val context: Context, private val scope: CoroutineScope
 
     /**
      * Pins whatever another app shared: files are copied into the project, text and links become
-     * notes. Returns the new items; anything unsupported is left out.
+     * notes, and a link gets the preview picture of its page when that can be fetched in time.
+     * Returns the new items; anything unsupported is left out.
      */
     suspend fun importShared(
         projectId: String,
@@ -148,9 +154,8 @@ class Repository(private val context: Context, private val scope: CoroutineScope
                     .onFailure { Log.w(TAG, "Could not import $uri", it) }
                     .getOrNull()
             }
-            val fromText = text?.let { SharedText.toDraft(it, subject) }
-            fromFiles + listOfNotNull(fromText)
-        }
+            fromFiles + listOfNotNull(text?.let { SharedText.toDraft(it, subject) })
+        }.map { withLinkPreview(projectId, it) }
         return addItems(projectId, drafts, near)
     }
 
@@ -265,6 +270,112 @@ class Repository(private val context: Context, private val scope: CoroutineScope
     }
 
     private fun isSafeName(name: String) = SAFE_NAME.matches(name)
+
+    // endregion
+
+    // region link previews
+
+    private class LinkCard(val title: String?, val file: String, val aspect: Float)
+
+    /**
+     * Gives a link note the picture and title its page advertises. Waits only so long: a slow or
+     * unreachable site leaves the note as a plain link.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun withLinkPreview(projectId: String, draft: ItemDraft): ItemDraft {
+        val url = draft.url ?: return draft
+        if (draft.type != ItemType.NOTE || draft.file != null) return draft
+        val fetch = scope.async(Dispatchers.IO) {
+            runCatching { fetchLinkCard(projectId, url) }
+                .onFailure { Log.w(TAG, "No preview for $url", it) }
+                .getOrNull()
+        }
+        val card = withTimeoutOrNull(PREVIEW_TIMEOUT_MS) { fetch.await() }
+        if (card == null) {
+            // Still running: whatever it downloads later is no longer wanted.
+            fetch.invokeOnCompletion {
+                runCatching { fetch.getCompleted() }.getOrNull()?.let { File(mediaDir(projectId), it.file).delete() }
+            }
+            return draft
+        }
+        return draft.copy(file = card.file, aspect = card.aspect, title = draft.title.ifBlank { card.title.orEmpty().take(200) })
+    }
+
+    private fun fetchLinkCard(projectId: String, url: String): LinkCard? {
+        val page = openConnection(url)
+        try {
+            if (page.responseCode !in 200..299) return null
+            val type = page.contentType.orEmpty().lowercase()
+            // The link is a picture itself.
+            if (type.startsWith("image/")) return savePreview(projectId, page, title = null)
+            if (!type.startsWith("text/html") && !type.startsWith("application/xhtml")) return null
+
+            val charset = Regex("""charset=([\w-]+)""").find(type)?.groupValues?.get(1)
+                ?.let { runCatching { charset(it) }.getOrNull() } ?: Charsets.UTF_8
+            val html = page.inputStream.use { input ->
+                val bytes = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(32 * 1024)
+                while (bytes.size() < MAX_PAGE_BYTES) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    bytes.write(buffer, 0, read)
+                }
+                bytes.toString(charset.name())
+            }
+            val meta = LinkPreview.parse(html, page.url.toString())
+            val image = meta.image ?: return null
+            val picture = openConnection(image)
+            try {
+                if (picture.responseCode !in 200..299) return null
+                return savePreview(projectId, picture, meta.title)
+            } finally {
+                picture.disconnect()
+            }
+        } finally {
+            page.disconnect()
+        }
+    }
+
+    /**
+     * Opens [url], following redirects by hand: short links hop through several hosts, and the
+     * platform does not follow every kind of redirect (308) on its own.
+     */
+    private fun openConnection(url: String): HttpURLConnection {
+        var target = url
+        repeat(MAX_REDIRECTS) {
+            // Plain http is not allowed on current Android; nearly every site answers on https.
+            val secure = if (target.startsWith("http://", ignoreCase = true)) "https://" + target.drop(7) else target
+            val connection = (URL(secure).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 6_000
+                readTimeout = 6_000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", PREVIEW_USER_AGENT)
+                setRequestProperty("Accept", "text/html,application/xhtml+xml,image/*;q=0.9,*/*;q=0.5")
+            }
+            val location = connection.getHeaderField("Location")
+            if (connection.responseCode !in REDIRECT_CODES || location.isNullOrBlank()) return connection
+            connection.disconnect()
+            target = URL(URL(secure), location).toString()
+        }
+        error("Too many redirects from $url")
+    }
+
+    private fun savePreview(projectId: String, connection: HttpURLConnection, title: String?): LinkCard? {
+        val mime = connection.contentType.orEmpty().substringBefore(';').trim().lowercase()
+        if (!mime.startsWith("image/")) return null
+        val dir = mediaDir(projectId).apply { mkdirs() }
+        val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)?.takeIf { isSafeName("x.$it") } ?: "jpg"
+        val file = File(dir, "${UUID.randomUUID()}.$extension")
+        val aspect = runCatching {
+            connection.inputStream.use { input -> file.outputStream().use { input.copyLimited(it, MAX_PREVIEW_BYTES) } }
+            readImageAspect(file)
+        }.getOrNull()
+        if (aspect == null) {
+            file.delete()
+            return null
+        }
+        return LinkCard(title, file.name, aspect)
+    }
 
     // endregion
 
@@ -402,6 +513,14 @@ class Repository(private val context: Context, private val scope: CoroutineScope
         const val PROJECT_FILE = "project.json"
         const val THUMB_SIZE = 1280
         const val MEDIA_DIR = "media"
+        const val PREVIEW_TIMEOUT_MS = 10_000L
+        const val MAX_REDIRECTS = 8
+        val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
+        const val MAX_PAGE_BYTES = 1024 * 1024
+        const val MAX_PREVIEW_BYTES = 20L * 1024 * 1024
+        // Sites tend to serve their preview tags only to something that looks like a browser.
+        const val PREVIEW_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
         const val MAX_IMPORT_BYTES = 4L * 1024 * 1024 * 1024
         const val MAX_PROJECT_JSON_BYTES = 32L * 1024 * 1024
         val SAFE_NAME = Regex("[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}")

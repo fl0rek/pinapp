@@ -60,8 +60,8 @@ object Placement {
         var z = existing.maxOfOrNull { it.z } ?: 0
 
         return drafts.mapIndexed { index, d ->
-            val width = if (d.type == ItemType.NOTE) Geometry.NOTE_WIDTH else Geometry.MEDIA_WIDTH
-            val height = Geometry.estimatedHeight(d.type, width, d.aspect, d.title, d.text, d.url != null)
+            val width = if (d.type == ItemType.NOTE && d.file == null) Geometry.NOTE_WIDTH else Geometry.MEDIA_WIDTH
+            val height = Geometry.estimatedHeight(d.type, width, d.aspect, d.title, d.text, d.url != null, d.file != null)
             // Pinned by hand, so never perfectly straight.
             val rotation = random.nextFloat() * 7f - 3.5f
             val footprint = Bounds.ofRotated(0f, 0f, width, height, rotation)

@@ -3,6 +3,7 @@ package me.florkiewicz.pinapp
 import me.florkiewicz.pinapp.data.Bounds
 import me.florkiewicz.pinapp.data.ItemDraft
 import me.florkiewicz.pinapp.data.ItemType
+import me.florkiewicz.pinapp.data.LinkPreview
 import me.florkiewicz.pinapp.data.Placement
 import me.florkiewicz.pinapp.data.SharedText
 import me.florkiewicz.pinapp.data.bounds
@@ -84,7 +85,42 @@ class PlacementTest {
     fun textWithLinkKeepsTextAndFindsLink() {
         val draft = SharedText.toDraft("Look at this: https://www.example.com/x.", null)!!
         assertEquals("https://www.example.com/x", draft.url)
-        assertEquals("Look at this: https://www.example.com/x.", draft.text)
+        assertEquals("Look at this:", draft.text)
+    }
+
+    @Test
+    fun linkSharedWithASingleSlashIsRepaired() {
+        val draft = SharedText.toDraft("take a look! https:/pin.it/2dvpySKsR", null)!!
+        assertEquals("https://pin.it/2dvpySKsR", draft.url)
+        assertEquals("take a look!", draft.text)
+        assertEquals("pin.it", SharedText.host(draft.url!!))
+        assertNull(SharedText.firstUrl("see https:// nothing"))
+    }
+
+    @Test
+    fun readsPreviewTagsFromAPage() {
+        val html = """<html><head><title>Fallback &amp; title</title>
+            <meta content="Handmade Mug | Hand built &quot;pottery&quot; &#39;ideas&#39;" data-app="true" name="og:title" property="og:title"/>
+            <meta content="https://i.example.com/736x/21/03/mug.jpg" data-app="true" name="og:image" property="og:image"/>
+            <meta property='twitter:image' content='https://i.example.com/other.jpg'>
+            </head><body>"""
+        val meta = LinkPreview.parse(html, "https://www.example.com/pin/1/")
+        assertEquals("Handmade Mug | Hand built \"pottery\" 'ideas'", meta.title)
+        assertEquals("https://i.example.com/736x/21/03/mug.jpg", meta.image)
+
+        val plain = LinkPreview.parse("""<title>Fallback &amp; title</title><meta name="twitter:image" content="/img/a b.png">""", "https://example.com/x/y")
+        assertEquals("Fallback & title", plain.title)
+        assertEquals("https://example.com/img/a%20b.png", plain.image)
+
+        assertNull(LinkPreview.parse("<p>nothing here</p>", "https://example.com").image)
+    }
+
+    @Test
+    fun linkCardsReserveRoomForTheirPicture() {
+        val plain = Placement.place(emptyList(), listOf(ItemDraft(ItemType.NOTE, title = "Mug", url = "https://e.com"))).single()
+        val card = Placement.place(emptyList(), listOf(ItemDraft(ItemType.NOTE, title = "Mug", url = "https://e.com", file = "p.jpg", aspect = 0.75f))).single()
+        assertTrue(card.width > plain.width)
+        assertTrue(card.bounds().height > 220f / 0.75f * 0.85f)
     }
 
     @Test

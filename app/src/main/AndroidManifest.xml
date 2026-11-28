@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Only used to fetch the preview picture and title of a link that is shared to the app. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".PinApp"
         android:allowBackup="false"

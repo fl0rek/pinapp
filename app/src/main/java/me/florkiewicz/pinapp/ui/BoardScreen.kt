@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -109,6 +110,7 @@ import me.florkiewicz.pinapp.data.ItemDraft
 import me.florkiewicz.pinapp.data.ItemType
 import me.florkiewicz.pinapp.data.Project
 import me.florkiewicz.pinapp.data.Repository
+import me.florkiewicz.pinapp.data.picture
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -281,6 +283,7 @@ fun BoardScreen(project: Project, repo: Repository, onBack: () -> Unit, onDelete
                             item = item,
                             isCover = project.coverItemId == item.id,
                             onOpen = { open(item) },
+                            onLink = { item.url?.let { openLink(context, it) } },
                             onBack = {
                                 repo.updateProject(project.id) { p ->
                                     val bottom = (p.items.minOfOrNull { it.z } ?: 0) - 1
@@ -632,6 +635,7 @@ private fun ItemActions(
     item: BoardItem,
     isCover: Boolean,
     onOpen: () -> Unit,
+    onLink: () -> Unit,
     onBack: () -> Unit,
     onCover: () -> Unit,
     onDelete: () -> Unit,
@@ -644,7 +648,8 @@ private fun ItemActions(
                 ItemType.IMAGE -> Action(Icons.Filled.Search, "View", onClick = onOpen)
             }
             Action(Icons.Filled.KeyboardArrowDown, "To back", onClick = onBack)
-            if (item.type != ItemType.NOTE) {
+            if (item.url != null) Action(Icons.AutoMirrored.Filled.ExitToApp, "Open link", onClick = onLink)
+            if (item.picture() != null) {
                 Action(Icons.Filled.Star, if (isCover) "Is cover" else "Set cover", tint = if (isCover) PinRed else Ink, onClick = onCover)
             }
             Action(Icons.Filled.Delete, "Remove", onClick = onDelete)
@@ -657,7 +662,7 @@ private fun Action(icon: ImageVector, label: String, tint: Color = Ink, onClick:
     Column(
         Modifier
             .clickable(onClickLabel = label, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))

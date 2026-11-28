@@ -25,7 +25,7 @@ data class BoardItem(
     val width: Float,
     val rotation: Float = 0f,
     val z: Int = 0,
-    /** Media file name inside the project's media directory. */
+    /** Media file name inside the project's media directory. For a note: its link's preview picture. */
     val file: String? = null,
     /** Still frame for videos, also inside the media directory. */
     val thumb: String? = null,
@@ -51,12 +51,13 @@ data class Project(
 ) {
     /** File name (in the media directory) of the picture representing this project, if any. */
     fun coverFileName(): String? {
-        fun BoardItem.picture() = if (type == ItemType.VIDEO) thumb else file
-        val media = items.filter { it.type != ItemType.NOTE }
-        val chosen = media.firstOrNull { it.id == coverItemId }?.picture()
-        return chosen ?: media.sortedBy { it.createdAt }.firstNotNullOfOrNull { it.picture() }
+        val chosen = items.firstOrNull { it.id == coverItemId }?.picture()
+        return chosen ?: items.sortedBy { it.createdAt }.firstNotNullOfOrNull { it.picture() }
     }
 }
+
+/** The still picture that stands for an item: the photo, a video's frame, or a link's preview. */
+fun BoardItem.picture(): String? = if (type == ItemType.VIDEO) thumb else file
 
 /** What gets pinned, before it has a place on the board. */
 data class ItemDraft(
@@ -83,6 +84,8 @@ object Geometry {
     const val MAX_ASPECT = 2.5f
 
     const val NOTE_MAX_LINES = 14
+    const val CARD_TITLE_LINES = 2
+    const val CARD_TEXT_LINES = 4
     const val NOTE_MIN_HEIGHT = 0.7f
 
     fun displayAspect(aspect: Float) =
@@ -97,22 +100,32 @@ object Geometry {
      * Notes size themselves to their text when drawn; this approximates the result well enough
      * to reserve room for a note before it has ever been laid out.
      */
-    fun estimateNoteHeight(width: Float, title: String, text: String, hasUrl: Boolean): Float {
+    fun estimateNoteHeight(width: Float, title: String, text: String, hasUrl: Boolean, pictureAspect: Float? = null): Float {
         val perLine = max(6f, (width - 28f) / 8.5f)
         fun lines(s: String) = s.split('\n').sumOf { max(1, ceil(it.length / perLine).toInt()) }
         var h = 28f
-        if (title.isNotBlank()) h += min(3, lines(title)) * 26f
-        if (text.isNotBlank()) h += min(NOTE_MAX_LINES, lines(text)) * 24f
+        if (title.isNotBlank()) h += min(if (pictureAspect != null) CARD_TITLE_LINES else 3, lines(title)) * 26f
+        if (text.isNotBlank()) h += min(if (pictureAspect != null) CARD_TEXT_LINES else NOTE_MAX_LINES, lines(text)) * 24f
         if (hasUrl) h += 20f
-        return max(h, width * NOTE_MIN_HEIGHT)
+        // A link card is a picture with a caption; a plain note keeps its sticky-note shape.
+        return if (pictureAspect != null) {
+            h - 12f + width * FRAME_SIDE + (width - 2 * width * FRAME_SIDE) / displayAspect(pictureAspect)
+        } else {
+            max(h, width * NOTE_MIN_HEIGHT)
+        }
     }
 
-    fun estimatedHeight(type: ItemType, width: Float, aspect: Float, title: String, text: String, hasUrl: Boolean) =
-        if (type == ItemType.NOTE) estimateNoteHeight(width, title, text, hasUrl) else mediaHeight(width, aspect)
+    fun estimatedHeight(
+        type: ItemType, width: Float, aspect: Float, title: String, text: String, hasUrl: Boolean, hasPicture: Boolean,
+    ) = if (type == ItemType.NOTE) {
+        estimateNoteHeight(width, title, text, hasUrl, aspect.takeIf { hasPicture })
+    } else {
+        mediaHeight(width, aspect)
+    }
 }
 
 fun BoardItem.estimatedHeight() =
-    Geometry.estimatedHeight(type, width, aspect, title, text, url != null)
+    Geometry.estimatedHeight(type, width, aspect, title, text, url != null, file != null)
 
 data class Bounds(val left: Float, val top: Float, val right: Float, val bottom: Float) {
     val centerX get() = (left + right) / 2
